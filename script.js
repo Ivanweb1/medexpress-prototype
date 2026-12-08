@@ -1,12 +1,13 @@
 const headerMount = document.querySelector('[data-site-header]');
 const footerMount = document.querySelector('[data-site-footer]');
-const pageDepth = document.body.dataset.depth === '1' ? '../' : '';
-const recordUrl = 'https://m.vk.ru/app53642491_-203789798?ref=group_menu';
 const currentPath = window.location.pathname.replace(/\\/g, '/');
+const isSubpage = document.body.dataset.depth === '1' || /\/(?:doctors|documents|services)\/[^/]+$/.test(currentPath);
+const pageDepth = isSubpage ? '../' : '';
+const recordUrl = 'https://m.vk.ru/app53642491_-203789798?ref=group_menu';
 const currentSection = currentPath.includes('/services/') ? 'services' : currentPath.includes('/doctors/') ? 'doctors' : currentPath.split('/').pop()?.replace('.html', '') || 'index';
 const navItem = (file, label, section) => `<a href="${pageDepth}${file}"${currentSection === section ? ' aria-current="page"' : ''}>${label}</a>`;
 const footerSectionLinks = `<strong>Разделы</strong><a href="${pageDepth}index.html">Главная</a><a href="${pageDepth}services.html">Услуги</a><a href="${pageDepth}doctors.html">Врачи</a><a href="${pageDepth}about.html">О клинике</a><a href="${pageDepth}prices.html">Цены</a><a href="${pageDepth}contacts.html">Контакты</a>`;
-const footerPatientLinks = `<strong>Пациентам</strong><a href="${pageDepth}documents.html">Документы</a><a href="${pageDepth}prices.html">Прейскурант</a><a href="${pageDepth}documents/document.html?name=Лицензия">Лицензия</a><a href="${pageDepth}documents/document.html?name=Контролирующие%20органы">Контролирующие органы</a><a href="${pageDepth}documents/document.html?name=Политика%20конфиденциальности">Политика конфиденциальности</a>`;
+const footerPatientLinks = `<strong>Пациентам</strong><a href="${pageDepth}documents.html">Документы</a><a href="${pageDepth}tax-deduction.html">Справка в налоговую</a><a href="${pageDepth}prices.html">Прейскурант</a><a href="${pageDepth}documents/document.html?name=Лицензия">Лицензия</a><a href="${pageDepth}documents/document.html?name=Контролирующие%20органы">Контролирующие органы</a><a href="${pageDepth}documents/document.html?name=Политика%20конфиденциальности">Политика конфиденциальности</a>`;
 
 if (headerMount) {
   headerMount.outerHTML = `<header class="site-header" id="top"><div class="header-note"><div class="shell"><span>с. Аргаяш, ул. Ленина, 50</span><span>Ежедневно 8:00–16:00 · вс 9:00–13:00</span></div></div><div class="shell header-main"><a class="brand" href="${pageDepth}index.html" aria-label="Мед-ЭКСПРЕСС, главная"><img src="${pageDepth}assets/medexpress-mark-blue.png" alt=""><span><strong>Мед-ЭКСПРЕСС</strong><small>медицинский центр</small></span></a><button class="menu-button" type="button" aria-expanded="false">Меню</button><nav class="navigation" aria-label="Основная навигация">${navItem('services.html', 'Услуги', 'services')}${navItem('doctors.html', 'Врачи', 'doctors')}${navItem('about.html', 'О клинике', 'about')}${navItem('prices.html', 'Цены', 'prices')}${navItem('contacts.html', 'Контакты', 'contacts')}</nav><div class="header-actions"><a class="phone" href="tel:+79617958759">+7 (961) 795-87-59</a><a class="btn btn--small" href="${recordUrl}" target="_blank" rel="noopener">Записаться</a></div></div></header>`;
@@ -100,11 +101,52 @@ styleCitilabName();
 const menuButton = document.querySelector('.menu-button');
 const navigation = document.querySelector('.navigation');
 
+if (navigation && !navigation.querySelector('.nav-dropdown')) {
+  const currentDocName = new URLSearchParams(window.location.search).get('name') || '';
+  const patientItems = [
+    { label: 'Документы', href: `${pageDepth}documents.html`, active: currentSection === 'documents' },
+    { label: 'Справка в налоговую', href: `${pageDepth}tax-deduction.html`, active: currentSection === 'tax-deduction' },
+    { label: 'Прейскурант', href: `${pageDepth}prices.html`, active: currentSection === 'prices' },
+    { label: 'Лицензия', href: `${pageDepth}documents/document.html?name=${encodeURIComponent('Лицензия')}`, active: currentDocName === 'Лицензия' },
+    { label: 'Контролирующие органы', href: `${pageDepth}documents/document.html?name=${encodeURIComponent('Контролирующие органы')}`, active: currentDocName === 'Контролирующие органы' },
+    { label: 'Политика конфиденциальности', href: `${pageDepth}documents/document.html?name=${encodeURIComponent('Политика конфиденциальности')}`, active: currentDocName === 'Политика конфиденциальности' },
+  ];
+  const isPatientPage = patientItems.some((item) => item.active && item.label !== 'Прейскурант');
+  const dropdown = document.createElement('div');
+  dropdown.className = 'nav-dropdown';
+  dropdown.innerHTML = `<button class="nav-dropdown__toggle" type="button" aria-expanded="false" aria-haspopup="true"${isPatientPage ? ' aria-current="location"' : ''}><span>Пациентам</span><svg class="nav-dropdown__chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="nav-dropdown__menu" role="menu">${patientItems.map((item) => `<a href="${item.href}" role="menuitem"${item.active ? ' aria-current="page"' : ''}>${item.label}</a>`).join('')}</div>`;
+  const contactsLink = [...navigation.children].find((el) => /Контакты/i.test(el.textContent || ''));
+  if (contactsLink) contactsLink.before(dropdown);
+  else navigation.append(dropdown);
+}
+
+const navDropdown = navigation?.querySelector('.nav-dropdown');
+const navDropdownToggle = navDropdown?.querySelector('.nav-dropdown__toggle');
+const setDropdownOpen = (open) => {
+  if (!navDropdown || !navDropdownToggle) return;
+  navDropdown.classList.toggle('is-open', open);
+  navDropdownToggle.setAttribute('aria-expanded', String(open));
+};
+
+navDropdownToggle?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  setDropdownOpen(!navDropdown.classList.contains('is-open'));
+});
+
+document.addEventListener('click', (event) => {
+  if (navDropdown && !navDropdown.contains(event.target)) setDropdownOpen(false);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setDropdownOpen(false);
+});
+
 menuButton?.addEventListener('click', () => {
   const open = menuButton.getAttribute('aria-expanded') === 'true';
   menuButton.setAttribute('aria-expanded', String(!open));
   menuButton.textContent = open ? 'Меню' : 'Закрыть';
   navigation.classList.toggle('is-open', !open);
+  if (open) setDropdownOpen(false);
 });
 
 navigation?.querySelectorAll('a').forEach((link) => {
@@ -112,6 +154,7 @@ navigation?.querySelectorAll('a').forEach((link) => {
     menuButton?.setAttribute('aria-expanded', 'false');
     if (menuButton) menuButton.textContent = 'Меню';
     navigation.classList.remove('is-open');
+    setDropdownOpen(false);
   });
 });
 
